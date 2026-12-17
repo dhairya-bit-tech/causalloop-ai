@@ -46,14 +46,24 @@ async function callReplayRunner(payload: {
   timeoutMs: number;
 }): Promise<ReplayExecutionResult> {
   const env = getEnv();
-  const res = await fetch(`${env.REPLAY_RUNNER_URL}/execute-replay`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-replay-token": env.REPLAY_INTERNAL_TOKEN,
-    },
-    body: JSON.stringify(payload),
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${env.REPLAY_RUNNER_URL}/execute-replay`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-replay-token": env.REPLAY_INTERNAL_TOKEN,
+      },
+      body: JSON.stringify(payload),
+    });
+  } catch (err) {
+    throw new AppError(
+      503,
+      "REPLAY_RUNNER_UNAVAILABLE",
+      `Isolated replay runner is unreachable at ${env.REPLAY_RUNNER_URL}. Run the replay-runner service locally or via Docker Compose for sandboxed execution.`,
+      { cause: err instanceof Error ? err.message : String(err) }
+    );
+  }
 
   if (!res.ok) {
     const errText = await res.text();

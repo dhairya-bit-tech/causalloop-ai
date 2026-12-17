@@ -7,17 +7,28 @@ export function useProjectRealtime(projectId: string | null) {
 
   useEffect(() => {
     if (!projectId) return;
-    const socket = io("/", { transports: ["websocket", "polling"] });
-
-    socket.on("connect", () => {
-      socket.emit("subscribe:project", projectId);
-    });
 
     const invalidateAll = () => {
       void queryClient.invalidateQueries({ queryKey: ["incidents", projectId] });
       void queryClient.invalidateQueries({ queryKey: ["services", projectId] });
       void queryClient.invalidateQueries({ queryKey: ["incident"] });
     };
+
+    const isLocalSocketHost =
+      typeof window !== "undefined" &&
+      (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
+
+    if (!isLocalSocketHost) {
+      // Serverless deployments do not host persistent Socket.IO sockets; use clean background polling
+      const timer = setInterval(invalidateAll, 15_000);
+      return () => clearInterval(timer);
+    }
+
+    const socket = io("/", { transports: ["websocket", "polling"] });
+
+    socket.on("connect", () => {
+      socket.emit("subscribe:project", projectId);
+    });
 
     socket.on("incident:updated", invalidateAll);
     socket.on("incident:reconstructed", invalidateAll);

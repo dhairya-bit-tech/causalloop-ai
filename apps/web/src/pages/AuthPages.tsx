@@ -19,11 +19,57 @@ function useDbCapabilityNotice() {
 export function LoginPage() {
   const navigate = useNavigate();
   const setSession = useAuthStore((s) => s.setSession);
+  const setActiveProjectId = useAuthStore((s) => s.setActiveProjectId);
   const dbMissing = useDbCapabilityNotice();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [demoLoading, setDemoLoading] = useState(false);
+
+  const handleLaunchDemo = async () => {
+    setError(null);
+    setDemoLoading(true);
+    try {
+      const suffix = Date.now().toString(36);
+      const reg = await apiRequest<{
+        user: AuthUser;
+        organization: OrgSummary;
+        accessToken: string;
+        refreshToken: string;
+      }>("/auth/register", {
+        method: "POST",
+        body: JSON.stringify({
+          name: "Demo Reviewer",
+          email: `demo-${suffix}@causalloop.dev`,
+          password: "DemoPassword123!",
+          organizationName: "CausalLoop Demo Org",
+        }),
+      });
+      setSession({
+        user: reg.user,
+        organizations: [reg.organization],
+        accessToken: reg.accessToken,
+        refreshToken: reg.refreshToken,
+      });
+      const proj = await apiRequest<{ _id: string }>("/projects", {
+        method: "POST",
+        body: JSON.stringify({
+          organizationId: reg.organization.id,
+          name: "Sample Orders API (Demo)",
+          description: "Pre-seeded demo workspace with deterministic timeline & regression test",
+          environment: "production",
+        }),
+      });
+      setActiveProjectId(proj._id);
+      await apiRequest(`/projects/${proj._id}/seed-demo`, { method: "POST" });
+      navigate("/");
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Failed to initialize demo workspace");
+    } finally {
+      setDemoLoading(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -101,10 +147,18 @@ export function LoginPage() {
           </div>
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || demoLoading}
             className="w-full rounded bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-500 disabled:opacity-50"
           >
             {loading ? "Signing in..." : "Sign in"}
+          </button>
+          <button
+            type="button"
+            onClick={handleLaunchDemo}
+            disabled={loading || demoLoading}
+            className="w-full rounded border border-charcoal-700 bg-charcoal-850 px-4 py-2 text-sm font-medium text-slate-200 hover:bg-charcoal-800 disabled:opacity-50"
+          >
+            {demoLoading ? "Preparing live demo workspace..." : "Launch Interactive Demo Workspace"}
           </button>
         </form>
 

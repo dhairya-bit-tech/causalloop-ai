@@ -148,20 +148,30 @@ export async function executeTestArtifact(params: {
   const resolvedPatched = params.patchedPath ?? `${resolvedOriginal}/patched`;
 
   const env = getEnv();
-  const res = await fetch(`${env.REPLAY_RUNNER_URL}/execute-test`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-replay-token": env.REPLAY_INTERNAL_TOKEN,
-    },
-    body: JSON.stringify({
-      fileName: test.fileName,
-      code: codeToRun,
-      targetMode: params.targetMode,
-      originalPath: resolvedOriginal,
-      patchedPath: resolvedPatched,
-    }),
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${env.REPLAY_RUNNER_URL}/execute-test`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-replay-token": env.REPLAY_INTERNAL_TOKEN,
+      },
+      body: JSON.stringify({
+        fileName: test.fileName,
+        code: codeToRun,
+        targetMode: params.targetMode,
+        originalPath: resolvedOriginal,
+        patchedPath: resolvedPatched,
+      }),
+    });
+  } catch (err) {
+    throw new AppError(
+      503,
+      "REPLAY_RUNNER_UNAVAILABLE",
+      `Isolated test runner is unreachable at ${env.REPLAY_RUNNER_URL}. Run the replay-runner service locally or via Docker Compose to execute tests in a sandbox.`,
+      { cause: err instanceof Error ? err.message : String(err) }
+    );
+  }
 
   if (!res.ok) {
     const errText = await res.text();

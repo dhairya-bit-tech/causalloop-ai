@@ -418,6 +418,106 @@ export function createV1Router() {
     })
   );
 
+  router.post(
+    "/projects/:id/seed-demo",
+    authenticate,
+    asyncHandler(async (req: AuthenticatedRequest, res) => {
+      const projectId = String(req.params.id);
+      const { organizationId } = await assertProjectAccess(req.user!.id, projectId, "developer");
+      const traceId = `demo-trace-${Date.now()}`;
+      const baseTime = Date.now();
+
+      await processTelemetryEvents([
+        {
+          eventId: `demo-req-${baseTime}`,
+          projectId,
+          traceId,
+          spanId: "span-gateway-1",
+          service: "api-gateway (demo)",
+          version: "1.0.0-buggy",
+          environment: "production",
+          type: "http_request",
+          timestamp: new Date(baseTime).toISOString(),
+          method: "POST",
+          route: "/api/orders/query",
+          durationMs: 5012,
+        },
+        {
+          eventId: `demo-db-${baseTime}`,
+          projectId,
+          traceId,
+          spanId: "span-orders-db-1",
+          parentSpanId: "span-gateway-1",
+          service: "orders-service (demo)",
+          version: "1.0.0-buggy",
+          environment: "production",
+          type: "db_operation",
+          timestamp: new Date(baseTime + 8).toISOString(),
+          dbSystem: "mongodb",
+          dbOperation: "find",
+          dbCollection: "orders",
+          durationMs: 5001,
+          statusCode: 500,
+        },
+        {
+          eventId: `demo-err-${baseTime}`,
+          projectId,
+          traceId,
+          spanId: "span-orders-err-1",
+          parentSpanId: "span-orders-db-1",
+          service: "orders-service (demo)",
+          version: "1.0.0-buggy",
+          environment: "production",
+          type: "error",
+          timestamp: new Date(baseTime + 5010).toISOString(),
+          durationMs: 5002,
+          statusCode: 500,
+          method: "POST",
+          route: "/api/orders/query",
+          errorName: "MongoNetworkTimeoutError",
+          errorMessage: "[DEMO] MongoNetworkTimeoutError: connection timed out after 5000ms",
+          stackTrace:
+            "MongoNetworkTimeoutError: connection timed out after 5000ms\n    at queryOrders (sample-app/src/app.ts:46:15)\n    at Layer.handle [as handle_request] (express/lib/router/layer.js:95:5)",
+        },
+      ]);
+
+      const incident = await IncidentModel.findOne({ projectId, traceIds: traceId });
+      if (incident) {
+        await reconstructIncidentFromDb(incident._id.toString());
+        await HypothesisModel.create({
+          organizationId,
+          projectId,
+          incidentId: incident._id,
+          description:
+            "[DEMO] Unhandled MongoNetworkTimeoutError in POST /api/orders/query leaks raw HTTP 500 instead of graceful 503 degradation.",
+          supportingEvidence: [
+            "Observed db_operation span-orders-db-1 durationMs=5001ms",
+            "Observed error span-orders-err-1 HTTP 500 on /api/orders/query",
+          ],
+          contradictoryEvidence: [],
+          relevantFiles: [{ file: "sample-app/src/app.ts", lineStart: 36, lineEnd: 56 }],
+          confidenceScore: 0.91,
+          proposedExperiment:
+            "Replay POST /api/orders/query with db_timeout failure injection against original vs patched service.",
+          status: "investigating",
+          source: "human",
+          grounded: true,
+        });
+        await generateRegressionTestForIncident({
+          incidentId: incident._id.toString(),
+          userId: req.user!.id,
+          framework: "vitest",
+          targetEndpoint: "/api/orders/query",
+        });
+      }
+
+      res.status(201).json({
+        seeded: true,
+        incidentId: incident?._id.toString() ?? null,
+      });
+    })
+  );
+
   // ---------------------------------------------------------------------------
   // GitHub & Repositories
   // ---------------------------------------------------------------------------

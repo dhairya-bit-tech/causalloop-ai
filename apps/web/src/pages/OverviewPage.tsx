@@ -1,13 +1,23 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { AlertTriangle, CheckCircle2, FolderGit2, Play, Server } from "lucide-react";
+import { AlertTriangle, CheckCircle2, FolderGit2, Play, Server, Sparkles } from "lucide-react";
 import { apiRequest } from "../lib/api";
 import { useAuthStore } from "../store/authStore";
 import { severityTone, StatusBadge, statusTone } from "../components/StatusBadge";
 
 export function OverviewPage() {
+  const qc = useQueryClient();
   const { activeOrgId, activeProjectId, organizations } = useAuthStore();
   const activeOrg = organizations.find((o) => o.id === activeOrgId);
+
+  const seedDemoMutation = useMutation({
+    mutationFn: () =>
+      apiRequest(`/projects/${activeProjectId}/seed-demo`, { method: "POST" }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["incidents", activeProjectId] });
+      void qc.invalidateQueries({ queryKey: ["services", activeProjectId] });
+    },
+  });
 
   const projectsQuery = useQuery({
     queryKey: ["projects", activeOrgId],
@@ -149,9 +159,20 @@ export function OverviewPage() {
           ) : incidentsQuery.isLoading ? (
             <p className="text-xs text-slate-400">Loading incidents...</p>
           ) : incidents.length === 0 ? (
-            <p className="text-xs text-slate-400">
-              No incidents recorded yet. Send telemetry using <code>@causalloop/node</code>.
-            </p>
+            <div className="space-y-3">
+              <p className="text-xs text-slate-400">
+                No incidents recorded yet. Send telemetry using <code>@causalloop/node</code> or load a sample incident.
+              </p>
+              <button
+                type="button"
+                onClick={() => seedDemoMutation.mutate()}
+                disabled={seedDemoMutation.isPending}
+                className="inline-flex items-center gap-1.5 rounded border border-charcoal-700 bg-charcoal-850 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-charcoal-800 disabled:opacity-50"
+              >
+                <Sparkles className="h-3.5 w-3.5 text-blue-400" />
+                {seedDemoMutation.isPending ? "Seeding sample incident..." : "Load Sample Incident (Demo)"}
+              </button>
+            </div>
           ) : (
             <div className="space-y-2">
               {incidents.slice(0, 6).map((inc) => (

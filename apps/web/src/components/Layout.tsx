@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -55,9 +55,12 @@ export function AppLayout() {
   });
 
   const projects = projectsQuery.data?.items ?? [];
-  if (!activeProjectId && projects.length > 0 && projects[0]) {
-    setActiveProjectId(projects[0]._id);
-  }
+
+  useEffect(() => {
+    if (!activeProjectId && projects.length > 0 && projects[0]) {
+      setActiveProjectId(projects[0]._id);
+    }
+  }, [activeProjectId, projects, setActiveProjectId]);
 
   const handleLogout = async () => {
     try {

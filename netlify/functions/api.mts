@@ -5,38 +5,43 @@ import { loadEnv } from "@causalloop/shared";
 import { createApiApp, registerDefaultLocalQueueHandlers } from "../../apps/api/src/app.js";
 import { queueManager } from "../../apps/api/src/queues/queue-manager.js";
 
-let initialized = false;
+let appInstance: ReturnType<typeof createApiApp> | null = null;
 let handlerFn: ReturnType<typeof serverless> | null = null;
+let queueInitialized = false;
 
 async function ensureInit() {
-  if (initialized && handlerFn) return handlerFn;
-
   loadEnv({
     QUEUE_DRIVER: "local",
     REPLAY_ISOLATION_MODE: "subprocess",
   });
 
-  const app = createApiApp();
-  const mongoUri = process.env.MONGODB_URI;
-
-  if (mongoUri && !mongoUri.includes("127.0.0.1") && !mongoUri.includes("localhost")) {
-    try {
-      if (mongoose.connection.readyState === 0) {
-        await mongoose.connect(mongoUri, { serverSelectionTimeoutMS: 5000 });
-      }
-      app.locals.dbUnavailable = false;
-    } catch {
-      app.locals.dbUnavailable = true;
-    }
-  } else {
-    app.locals.dbUnavailable = true;
+  if (!appInstance) {
+    appInstance = createApiApp();
   }
 
-  await queueManager.init();
-  registerDefaultLocalQueueHandlers();
+  const mongoUri = process.env.MONGODB_URI;
+  if (mongoUri && !mongoUri.includes("127.0.0.1") && !mongoUri.includes("localhost")) {
+    if (mongoose.connection.readyState !== 1) {
+      try {
+        await mongoose.connect(mongoUri, { serverSelectionTimeoutMS: 5000 });
+      } catch {
+        // Handled dynamically below via readyState check
+      }
+    }
+    appInstance.locals.dbUnavailable = mongoose.connection.readyState !== 1;
+  } else {
+    appInstance.locals.dbUnavailable = true;
+  }
 
-  handlerFn = serverless(app);
-  initialized = true;
+  if (!queueInitialized) {
+    await queueManager.init();
+    registerDefaultLocalQueueHandlers();
+    queueInitialized = true;
+  }
+
+  if (!handlerFn) {
+    handlerFn = serverless(appInstance);
+  }
   return handlerFn;
 }
 
