@@ -1,0 +1,14 @@
+"$schema" = "https://open-api.netlify.com/netlify.schema.json"
+
+[build]
+  publish = "apps/web/dist"
+  functions = "netlify/functions-dist"
+  command = "npm run build:packages && npm run build -w @causalloop/web && node infrastructure/scripts/build-netlify-function.mjs"
+
+[functions]
+  node_bundler = "none"
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

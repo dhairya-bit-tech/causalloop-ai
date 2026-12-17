@@ -1,0 +1,16 @@
+FROM node:22-alpine AS base
+WORKDIR /app
+COPY package.json tsconfig.base.json ./
+COPY packages ./packages
+COPY apps/api ./apps/api
+RUN npm install --workspace=@causalloop/api --include-workspace-root
+RUN npm run build -w @causalloop/shared && \
+    npm run build -w @causalloop/security && \
+    npm run build -w @causalloop/node && \
+    npm run build -w @causalloop/repository-analyzer && \
+    npm run build -w @causalloop/failure-engine && \
+    npm run build -w @causalloop/ai-engine && \
+    npm run build -w @causalloop/test-generator && \
+    npm run build -w @causalloop/api
+EXPOSE 4000
+CMD ["node", "apps/api/dist/index.js"]

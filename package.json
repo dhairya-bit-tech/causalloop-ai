@@ -1,0 +1,36 @@
+{
+  "name": "causalloop-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "CausalLoop AI - Production Failure Reconstruction, Root-Cause Investigation & Automated Regression Testing Platform",
+  "workspaces": [
+    "apps/*",
+    "packages/*",
+    "sample-app"
+  ],
+  "scripts": {
+    "dev": "concurrently -n api,worker,replay,web -c cyan,magenta,yellow,green \"npm run dev -w @causalloop/api\" \"npm run dev -w @causalloop/worker\" \"npm run dev -w @causalloop/replay-runner\" \"npm run dev -w @causalloop/web\"",
+    "dev:api": "npm run dev -w @causalloop/api",
+    "dev:worker": "npm run dev -w @causalloop/worker",
+    "dev:replay": "npm run dev -w @causalloop/replay-runner",
+    "dev:web": "npm run dev -w @causalloop/web",
+    "build": "npm run build --workspaces --if-present",
+    "build:packages": "npm run build -w @causalloop/shared && npm run build -w @causalloop/security && npm run build -w @causalloop/node && npm run build -w @causalloop/repository-analyzer && npm run build -w @causalloop/failure-engine && npm run build -w @causalloop/ai-engine && npm run build -w @causalloop/test-generator",
+    "test": "npm run test --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present",
+    "sample:start": "npm run dev -w @causalloop/sample-buggy-app",
+    "sample:demo": "tsx infrastructure/scripts/run-demo.ts"
+  },
+  "devDependencies": {
+    "@netlify/functions": "^3.1.2",
+    "@types/node": "^22.10.0",
+    "concurrently": "^9.1.0",
+    "serverless-http": "^3.2.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

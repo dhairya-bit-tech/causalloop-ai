@@ -1,0 +1,13 @@
+node_modules/
+dist/
+build/
+.env
+.env.local
+.netlify/
+.causalloop-sandboxes/
+netlify/functions-dist/
+*.log
+.causalloop-storage/
+.mongodb-data/
+coverage/
+.DS_Store

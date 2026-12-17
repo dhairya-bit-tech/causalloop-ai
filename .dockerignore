@@ -1,0 +1,8 @@
+node_modules/
+dist/
+coverage/
+.causalloop-storage/
+.mongodb-data/
+.env
+*.log
+.git/
